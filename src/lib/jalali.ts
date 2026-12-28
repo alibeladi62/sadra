@@ -1,0 +1,78 @@
+const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹']
+
+export function toFa(input: string | number | null | undefined): string {
+  if (input === null || input === undefined) return ''
+  return String(input).replace(/\d/g, (d) => FA_DIGITS[Number(d)])
+}
+
+export function faToNum(input: string): string {
+  return input.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+}
+
+const faDateFmt = new Intl.DateTimeFormat('fa-IR', {
+  numberingSystem: 'arabext',
+  calendar: 'persian',
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+})
+const faShortFmt = new Intl.DateTimeFormat('fa-IR', {
+  numberingSystem: 'arabext',
+  calendar: 'persian',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+const faTimeFmt = new Intl.DateTimeFormat('fa-IR', {
+  numberingSystem: 'arabext',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+function asDate(value: Date | string | number | null | undefined): Date | null {
+  if (value === null || value === undefined || value === '') return null
+  const d = value instanceof Date ? value : new Date(value)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+/** «۶ دی ۱۴۰۵» */
+export function faDate(value: Date | string | number | null | undefined): string {
+  const d = asDate(value)
+  return d ? faDateFmt.format(d) : '—'
+}
+
+/** «۱۴۰۵/۱۰/۰۶» */
+export function faDateShort(value: Date | string | number | null | undefined): string {
+  const d = asDate(value)
+  return d ? faShortFmt.format(d) : '—'
+}
+
+export function faTime(value: Date | string | number | null | undefined): string {
+  const d = asDate(value)
+  return d ? faTimeFmt.format(d) : '—'
+}
+
+/** «۶ دی ۱۴۰۵ · ۱۰:۳۰» */
+export function faDateTime(value: Date | string | number | null | undefined): string {
+  const d = asDate(value)
+  return d ? `${faDateFmt.format(d)} · ${faTimeFmt.format(d)}` : '—'
+}
+
+/** تاریخ میلادی به شکل `YYYY-MM-DD` (برای فیلدهای متنی دیتابیس) */
+export function todayLatin(offsetDays = 0): string {
+  const d = new Date()
+  d.setDate(d.getDate() + offsetDays)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+export function faNumber(value: number | string | null | undefined, digits = 0): string {
+  const n = typeof value === 'string' ? Number(faToNum(value).replace(/,/g, '')) : value
+  if (n === null || n === undefined || Number.isNaN(Number(n))) return '—'
+  return new Intl.NumberFormat('fa-IR', { maximumFractionDigits: digits }).format(Number(n))
+}
+
+export function faMoney(value: number | string | null | undefined, unit = 'ریال'): string {
+  const n = typeof value === 'string' ? Number(faToNum(value)) : value
+  if (n === null || n === undefined || Number.isNaN(Number(n))) return '—'
+  return `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 0 }).format(Math.round(Number(n)))} ${unit}`
+}

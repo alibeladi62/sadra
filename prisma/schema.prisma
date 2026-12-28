@@ -1,0 +1,1515 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model app_settings {
+  key   String @id
+  value Json
+}
+
+model attachments {
+  id             String         @id
+  letterId       String
+  kind           AttachmentKind @default(LETTER)
+  name           String
+  mime           String?
+  sizeBytes      Int            @default(0)
+  dataUrl        String
+  uploadedById   String
+  uploadedByName String
+  createdAt      DateTime       @default(now())
+  letters        letters        @relation(fields: [letterId], references: [id], onDelete: Cascade)
+
+  @@index([letterId])
+}
+
+model audit_logs {
+  id         String   @id
+  userId     String?
+  action     String
+  entityType String
+  entityId   String?
+  oldData    Json?
+  newData    Json?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  users      users?   @relation(fields: [userId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([userId])
+}
+
+model blocks {
+  id             String           @id
+  code           String           @unique
+  name           String
+  zone           String
+  projectId      String
+  area           Decimal?         @db.Decimal(12, 2)
+  units          Int?
+  projects       projects         @relation(fields: [projectId], references: [id])
+  floors         floors[]
+  work_locations work_locations[]
+}
+
+model casual_labors {
+  id             String           @id
+  name           String
+  dailyWage      Decimal          @db.Decimal(18, 0)
+  status         String           @default("active")
+  workerNo       String           @unique
+  worker_takings worker_takings[]
+}
+
+model contract_end_files {
+  id                    String                @id
+  endId                 String
+  kind                  ContractEndFileKind
+  name                  String
+  mime                  String?
+  sizeBytes             Int                   @default(0)
+  dataUrl               String
+  uploadedById          String
+  uploadedByName        String
+  createdAt             DateTime              @default(now())
+  contract_end_requests contract_end_requests @relation(fields: [endId], references: [id], onDelete: Cascade)
+
+  @@index([endId])
+}
+
+model contract_end_requests {
+  id                   String                 @id
+  code                 String                 @unique
+  serial               Int
+  kind                 ContractEndKind
+  contractNo           String
+  contractor           String
+  subject              String
+  block                String
+  scopeLabel           String
+  reason               String
+  stage                ContractEndStage       @default(MANAGER)
+  revision             Int                    @default(1)
+  date                 String
+  createdAt            String
+  summary              Json                   @default("{}")
+  released             Json                   @default("[]")
+  checks               Json                   @default("[]")
+  rejectText           String                 @default("")
+  finalForm            Json?
+  events               Json                   @default("[]")
+  createdById          String
+  createdByName        String
+  managerApprovedBy    String?
+  deputyApprovedBy     String?
+  closedAt             String?
+  handover             Json?
+  contract_end_files   contract_end_files[]
+  users                users                  @relation(fields: [createdById], references: [id])
+  contract_end_reviews contract_end_reviews[]
+
+  @@unique([contractNo, serial])
+  @@index([contractNo, kind])
+  @@index([stage])
+}
+
+model contract_end_reviews {
+  id                    String                @id
+  endId                 String
+  round                 Int
+  actorId               String
+  actorName             String
+  roleCode              String
+  decision              ContractEndDecision
+  defects               String[]              @default([])
+  note                  String                @default("")
+  at                    String
+  createdAt             DateTime              @default(now())
+  contract_end_requests contract_end_requests @relation(fields: [endId], references: [id], onDelete: Cascade)
+
+  @@unique([endId, round, actorId])
+  @@index([endId])
+}
+
+model contract_ends {
+  id          String    @id
+  contractId  String
+  type        String
+  description String
+  status      String    @default("PENDING")
+  endDate     DateTime?
+  createdAt   DateTime  @default(now())
+  contracts   contracts @relation(fields: [contractId], references: [id])
+}
+
+model contract_extensions {
+  id            String    @id
+  contractId    String
+  description   String
+  allowedDays   Int?
+  status        String    @default("PENDING")
+  createdAt     DateTime  @default(now())
+  approvedDays  Int?
+  createdById   String?
+  createdByName String?
+  decidedAt     DateTime?
+  decidedById   String?
+  decidedByName String?
+  endDate       DateTime?
+  events        Json?
+  rejectText    String?
+  requestedDays Int
+  revision      Int       @default(0)
+  serial        Int
+  stage         String    @default("sup_request")
+  startDate     DateTime?
+  code          String    @unique
+  contracts     contracts @relation(fields: [contractId], references: [id])
+
+  @@index([contractId, stage])
+}
+
+model contract_payments {
+  id            String  @id
+  contractNo    String
+  date          String
+  amount        Decimal @db.Decimal(18, 0)
+  method        String  @default("")
+  note          String  @default("")
+  docCode       String?
+  createdById   String
+  createdByName String
+  events        Json    @default("[]")
+
+  @@index([contractNo, date])
+}
+
+model contract_penalties {
+  id         String  @id
+  contractNo String
+  kind       String
+  date       String
+  amount     Decimal @db.Decimal(18, 0)
+  note       String  @default("")
+  stage      String  @default("recorded")
+
+  @@index([contractNo, date])
+}
+
+model contract_wbs {
+  id         String    @id
+  contractId String
+  released   Boolean   @default(false)
+  blockCode  String    @default("")
+  floorCode  String    @default("")
+  leafCode   String    @default("")
+  scopeMode  String    @default("block")
+  contracts  contracts @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  @@unique([contractId, leafCode, scopeMode, blockCode, floorCode])
+}
+
+model contractor_request_cards {
+  requestId           String
+  idx                 Int
+  mode                String
+  blockCode           String              @default("")
+  floorCode           String              @default("")
+  leafCodes           String[]
+  scopeLabel          String
+  contractor_requests contractor_requests @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@id([requestId, idx])
+  @@index([blockCode])
+}
+
+model contractor_request_files {
+  id                  String                    @id
+  requestId           String
+  kind                ContractorRequestFileKind
+  name                String
+  mime                String?
+  sizeBytes           Int                       @default(0)
+  dataUrl             String
+  uploadedById        String
+  uploadedByName      String
+  createdAt           DateTime                  @default(now())
+  contractor_requests contractor_requests       @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId])
+}
+
+model contractor_requests {
+  id                       String                     @id
+  code                     String                     @unique
+  serial                   Int
+  stage                    ContractorRequestStage     @default(SUP_REQUEST)
+  revision                 Int                        @default(1)
+  kind                     PersonType
+  firstName                String?
+  lastName                 String?
+  companyName              String?
+  nationalId               String?
+  registrationNo           String?
+  phone                    String?
+  address                  String?
+  scopeLabel               String
+  subject                  String
+  initialAmount            Decimal                    @default(0) @db.Decimal(18, 0)
+  increasePct              Decimal                    @default(25) @db.Decimal(5, 2)
+  contractDate             String?
+  noticeDate               String?
+  landDate                 String?
+  endDate                  String?
+  contractNo               String?
+  rejectText               String                     @default("")
+  events                   Json                       @default("[]")
+  createdById              String
+  createdByName            String
+  formFilledById           String?
+  formFilledByName         String?
+  managerApprovedBy        String?
+  deputyApprovedBy         String?
+  closedAt                 String?
+  date                     String
+  createdAt                String
+  blockCode                String                     @default("")
+  floorCode                String                     @default("")
+  leafCodes                String[]                   @default([])
+  scopeMode                String                     @default("block")
+  activatedContractorId    String?
+  contractor_request_cards contractor_request_cards[]
+  contractor_request_files contractor_request_files[]
+  users                    users                      @relation(fields: [createdById], references: [id])
+
+  @@index([activatedContractorId])
+  @@index([scopeMode, blockCode])
+  @@index([stage])
+}
+
+model contractors {
+  id             String      @id
+  type           PersonType
+  firstName      String?
+  lastName       String?
+  companyName    String?
+  nationalId     String?
+  registrationNo String?
+  phone          String?
+  address        String?
+  createdAt      DateTime    @default(now())
+  subject        String?
+  blocks         String[]    @default([])
+  active         Boolean     @default(true)
+  contracts      contracts[]
+  letters        letters[]
+  users          users[]
+}
+
+model contracts {
+  id                  String                @id
+  contractorId        String
+  contractNo          String                @unique
+  subject             String?
+  contractDate        DateTime?
+  noticeDate          DateTime?
+  landDate            DateTime?
+  endDate             DateTime?
+  initialAmount       Decimal               @default(0) @db.Decimal(18, 0)
+  currentAmount       Decimal               @default(0) @db.Decimal(18, 0)
+  increasePct         Decimal               @default(25) @db.Decimal(5, 2)
+  status              ContractStatus        @default(DRAFT)
+  pdfPath             String?
+  contract_ends       contract_ends[]
+  contract_extensions contract_extensions[]
+  contract_wbs        contract_wbs[]
+  contractors         contractors           @relation(fields: [contractorId], references: [id])
+  new_works           new_works[]
+  warehouse_requests  warehouse_requests[]
+  work_orders         work_orders[]
+}
+
+model daily_reports {
+  id             String   @id
+  weather        String
+  temperature    Float
+  obstacles      String[] @default([])
+  cards          Json
+  createdAt      DateTime @default(now())
+  date           String   @unique
+  personnel      Json
+  supervisorId   String?
+  supervisorName String
+  updatedAt      DateTime
+  zoneLabel      String
+  users          users?   @relation(fields: [supervisorId], references: [id])
+}
+
+model execution_estimate_quarters {
+  id                  String              @id
+  estimateId          String
+  year                Int
+  quarter             Int
+  amount              Decimal?            @db.Decimal(18, 0)
+  qty                 Decimal?            @db.Decimal(18, 4)
+  execution_estimates execution_estimates @relation(fields: [estimateId], references: [id], onDelete: Cascade)
+
+  @@unique([estimateId, year, quarter])
+}
+
+model execution_estimates {
+  id                          String                        @id
+  executionMeasureId          String                        @unique
+  title                       String
+  unitId                      String
+  currency                    String                        @default("IRR")
+  execution_estimate_quarters execution_estimate_quarters[]
+  execution_measures          execution_measures            @relation(fields: [executionMeasureId], references: [id])
+  units                       units                         @relation(fields: [unitId], references: [id])
+}
+
+model execution_measures {
+  id                  String               @id
+  title               String
+  wbsNodeId           String
+  locationId          String
+  unitId              String
+  quantity            Decimal              @db.Decimal(18, 4)
+  createdById         String
+  createdAt           DateTime             @default(now())
+  execution_estimates execution_estimates?
+  users               users                @relation(fields: [createdById], references: [id])
+  work_locations      work_locations       @relation(fields: [locationId], references: [id])
+  units               units                @relation(fields: [unitId], references: [id])
+  wbs_nodes           wbs_nodes            @relation(fields: [wbsNodeId], references: [id])
+
+  @@index([wbsNodeId, locationId])
+}
+
+model execution_metreh_cards {
+  id            String  @id
+  mode          String
+  blockCode     String  @default("")
+  floorCode     String  @default("")
+  location      String
+  leafCode      String
+  phase         String
+  sub           String
+  task          String
+  title         String
+  unit          String
+  qty           Decimal @db.Decimal(18, 4)
+  createdById   String
+  createdByName String
+  createdAt     String
+  createdTime   String
+  users         users   @relation(fields: [createdById], references: [id])
+
+  @@index([mode, blockCode, leafCode])
+  @@index([title, unit])
+}
+
+model floors {
+  id             String           @id
+  name           String
+  level          Int
+  blockId        String
+  blocks         blocks           @relation(fields: [blockId], references: [id], onDelete: Cascade)
+  work_locations work_locations[]
+
+  @@unique([blockId, level])
+}
+
+model goods_exits {
+  id             String         @id
+  code           String         @unique
+  goodsId        String         @unique
+  items          Json           @default("[]")
+  deliverTo      String
+  handover       String
+  note           String         @default("")
+  date           String
+  time           String
+  issuedById     String
+  issuedByName   String
+  slip           GoodsSlip      @default(PENDING)
+  confirmedAt    String         @default("")
+  confirmedBy    String         @default("")
+  cardState      GoodsCardState @default(NONE)
+  reportDate     String         @default("")
+  events         Json           @default("[]")
+  goods_requests goods_requests @relation(fields: [goodsId], references: [id])
+  users          users          @relation(fields: [issuedById], references: [id])
+
+  @@index([date])
+  @@index([slip])
+}
+
+model goods_reads {
+  id             String         @id
+  goodsId        String
+  contractorId   String
+  userId         String
+  readAt         DateTime       @default(now())
+  goods_requests goods_requests @relation(fields: [goodsId], references: [id], onDelete: Cascade)
+  users          users          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([goodsId, contractorId])
+  @@index([goodsId])
+}
+
+model goods_requests {
+  id            String        @id
+  code          String        @unique
+  mode          String
+  blockCode     String        @default("")
+  floorCode     String        @default("")
+  scopeLabel    String
+  cards         Json          @default("[]")
+  emergency     Boolean       @default(false)
+  reason        String        @default("")
+  date          String
+  time          String
+  stage         GoodsStage    @default(SUPPORT)
+  expertBy      String        @default("")
+  expertAt      String        @default("")
+  rejectText    String        @default("")
+  revision      Int           @default(1)
+  deliveredAt   String        @default("")
+  deliveredQty  Decimal?      @default(0) @db.Decimal(18, 4)
+  handover      String        @default("")
+  createdById   String
+  createdByName String
+  events        Json          @default("[]")
+  goods_exits   goods_exits?
+  goods_reads   goods_reads[]
+  users         users         @relation(fields: [createdById], references: [id])
+
+  @@index([date])
+  @@index([mode, blockCode, floorCode])
+  @@index([stage])
+}
+
+model letter_reads {
+  id           String   @id
+  letterId     String
+  contractorId String
+  userId       String
+  readAt       DateTime @default(now())
+  letters      letters  @relation(fields: [letterId], references: [id], onDelete: Cascade)
+  users        users    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([letterId, contractorId])
+  @@index([letterId])
+}
+
+model letters {
+  id              String            @id
+  code            String            @unique
+  direction       LetterDirection
+  contentType     LetterContentType @default(ORIGINAL)
+  contractorId    String
+  contractorName  String
+  blockCode       String            @default("")
+  scopeLabel      String
+  subject         String
+  body            String
+  copies          String[]          @default([])
+  relatedIds      String[]          @default([])
+  date            String
+  time            String
+  stage           LetterStage       @default(REVIEW)
+  revision        Int               @default(1)
+  expertDecision  Json              @default("{}")
+  managerDecision Json              @default("{}")
+  refNo           String            @default("")
+  sentAt          String            @default("")
+  sendNote        String            @default("")
+  createdById     String
+  createdByName   String
+  circulatedBy    String            @default("")
+  events          Json              @default("[]")
+  createdAt       DateTime          @default(now())
+  attachments     attachments[]
+  letter_reads    letter_reads[]
+  contractors     contractors       @relation(fields: [contractorId], references: [id])
+
+  @@index([direction, date])
+}
+
+model material_bank_items {
+  id    String       @id
+  title String
+  cls   ItemClass
+  kind  MaterialKind
+  unit  String
+  order Int          @default(0)
+
+  @@unique([title, unit])
+}
+
+model material_estimate_quarters {
+  id                 String             @id
+  estimateId         String
+  year               Int
+  quarter            Int
+  qty                Decimal            @db.Decimal(18, 4)
+  unitId             String
+  material_estimates material_estimates @relation(fields: [estimateId], references: [id], onDelete: Cascade)
+  units              units              @relation(fields: [unitId], references: [id])
+
+  @@unique([estimateId, year, quarter])
+  @@index([year, quarter])
+}
+
+model material_estimates {
+  id                         String                       @id
+  materialId                 String                       @unique
+  unitId                     String
+  price                      Decimal?                     @db.Decimal(18, 0)
+  currency                   String                       @default("IRR")
+  updatedAt                  DateTime
+  material_estimate_quarters material_estimate_quarters[]
+  materials                  materials                    @relation(fields: [materialId], references: [id])
+  units                      units                        @relation(fields: [unitId], references: [id])
+}
+
+model material_measures {
+  id                      String                    @id
+  wbsNodeId               String
+  locationId              String
+  materialId              String
+  unitId                  String
+  quantity                Decimal                   @db.Decimal(18, 4)
+  observerIds             String[]                  @default([])
+  createdById             String
+  createdAt               DateTime                  @default(now())
+  users                   users                     @relation(fields: [createdById], references: [id])
+  work_locations          work_locations            @relation(fields: [locationId], references: [id])
+  materials               materials                 @relation(fields: [materialId], references: [id])
+  units                   units                     @relation(fields: [unitId], references: [id])
+  wbs_nodes               wbs_nodes                 @relation(fields: [wbsNodeId], references: [id])
+  warehouse_request_items warehouse_request_items[]
+
+  @@index([wbsNodeId, locationId])
+}
+
+model materials {
+  id                 String              @id
+  title              String
+  kind               MaterialKind
+  unitId             String
+  material_estimates material_estimates?
+  material_measures  material_measures[]
+  units              units               @relation(fields: [unitId], references: [id])
+  warehouse_stock    warehouse_stock?
+
+  @@unique([title, unitId])
+}
+
+model metreh_cards {
+  id             String       @id
+  mode           String
+  blockCode      String       @default("")
+  floorCode      String       @default("")
+  location       String
+  leafCode       String
+  phase          String
+  sub            String
+  task           String
+  title          String
+  cls            ItemClass
+  kind           MaterialKind
+  unit           String
+  qty            Decimal      @db.Decimal(18, 4)
+  qcInspectorIds String[]     @default([])
+  createdById    String
+  createdByName  String
+  createdAt      String
+  createdTime    String
+  templateKey    String?
+  templateState  String?
+  users          users        @relation(fields: [createdById], references: [id])
+
+  @@index([mode, blockCode, leafCode])
+  @@index([title, unit])
+}
+
+model metreh_item_templates {
+  id            String  @id
+  leafCode      String
+  title         String
+  unit          String
+  qty           Decimal @default(0) @db.Decimal(18, 4)
+  sortOrder     Int     @default(0)
+  createdById   String
+  createdByName String
+  createdAt     String
+  updatedAt     String
+
+  @@unique([leafCode, title, unit])
+}
+
+model new_works {
+  id                String       @id
+  contractId        String
+  title             String
+  description       String
+  estimatedAmount   Decimal      @db.Decimal(18, 0)
+  createdAt         String
+  blockCode         String       @default("")
+  closedAt          String?
+  code              String       @unique
+  createdById       String
+  createdByName     String
+  events            Json         @default("[]")
+  expertApprovedBy  String?
+  managerApprovedBy String?
+  rejectText        String       @default("")
+  revision          Int          @default(1)
+  serial            Int
+  stage             NewWorkStage @default(SUP_REQUEST)
+  date              String
+  floorCode         String       @default("")
+  scopeMode         String       @default("block")
+  wbsLeafCode       String?
+  contracts         contracts    @relation(fields: [contractId], references: [id])
+  users             users        @relation(fields: [createdById], references: [id])
+
+  @@index([contractId])
+  @@index([scopeMode, blockCode])
+  @@index([stage])
+  @@index([wbsLeafCode])
+}
+
+model notification_reads {
+  id             String        @id
+  notificationId String
+  userId         String
+  createdAt      DateTime      @default(now())
+  notifications  notifications @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  users          users         @relation(fields: [userId], references: [id])
+
+  @@unique([notificationId, userId])
+  @@index([userId])
+}
+
+model notifications {
+  id                 String               @id
+  level              NoticeLevel          @default(INFO)
+  text               String
+  href               String?
+  audience           String[]             @default([])
+  toUserIds          String[]             @default([])
+  createdAt          DateTime             @default(now())
+  notification_reads notification_reads[]
+
+  @@index([createdAt])
+}
+
+model organization_positions {
+  id    String @id
+  title String @unique
+  order Int    @default(0)
+}
+
+model permissions {
+  id               String             @id
+  code             String             @unique
+  group            String
+  label            String
+  role_permissions role_permissions[]
+}
+
+model permit_bank_items {
+  id            String           @id
+  name          String
+  discipline    PermitDiscipline
+  items         String[]         @default([])
+  source        String           @default("user")
+  order         Int              @default(0)
+  createdById   String?
+  createdByName String?
+  createdAt     String
+
+  @@unique([name, discipline])
+  @@index([discipline, order])
+}
+
+model permit_requests {
+  id                                       String           @id
+  blockCode                                String?
+  checklist                                Json?
+  code                                     String           @unique
+  contractNo                               String
+  contractor                               String
+  createdById                              String
+  createdByName                            String
+  defectPhotos                             String[]         @default([])
+  defects                                  String?
+  discipline                               PermitDiscipline
+  events                                   Json             @default("[]")
+  floorCode                                String?
+  inspectorId                              String?
+  inspectorName                            String?
+  items                                    String[]         @default([])
+  permitName                               String
+  photos                                   String[]         @default([])
+  reviewedAt                               DateTime?
+  revision                                 Int              @default(1)
+  scopeLabel                               String
+  scopeMode                                String
+  stateKey                                 String
+  subject                                  String
+  submittedAt                              DateTime         @default(now())
+  taskCode                                 String
+  taskKind                                 String
+  taskName                                 String
+  taskPhase                                String
+  taskPhaseId                              String
+  taskSub                                  String?
+  status                                   PermitStatus     @default(PENDING)
+  supervisorId                             String?
+  supervisorName                           String?
+  supervisorNote                           String?
+  supervisorReviewedAt                     DateTime?
+  users_permit_requests_createdByIdTousers users            @relation("permit_requests_createdByIdTousers", fields: [createdById], references: [id])
+  users_permit_requests_inspectorIdTousers users?           @relation("permit_requests_inspectorIdTousers", fields: [inspectorId], references: [id])
+
+  @@index([blockCode, status])
+  @@index([stateKey])
+  @@index([submittedAt])
+}
+
+model permit_types {
+  id           String     @id
+  wbsNodeId    String?
+  name         String
+  observerRole String?
+  checklist    Json?
+  wbs_nodes    wbs_nodes? @relation(fields: [wbsNodeId], references: [id])
+}
+
+model projects {
+  id        String      @id
+  name      String
+  location  String?
+  startDate DateTime?
+  endDate   DateTime?
+  blocks    blocks[]
+  wbs_nodes wbs_nodes[]
+}
+
+model purchase_processes {
+  id                String              @id
+  requestId         String              @unique
+  step              String              @default("RECEIVED")
+  vendor            String?
+  shipDate          DateTime?
+  notes             String?
+  purchase_requests purchase_requests   @relation(fields: [requestId], references: [id])
+  warehouse_entries warehouse_entries[]
+}
+
+model purchase_requests {
+  id                 String              @id
+  locationId         String
+  materialId         String?
+  quantity           Decimal             @db.Decimal(18, 4)
+  status             String              @default("PENDING")
+  createdAt          DateTime            @default(now())
+  purchase_processes purchase_processes?
+  work_locations     work_locations      @relation(fields: [locationId], references: [id])
+}
+
+model role_permissions {
+  roleId       String
+  permissionId String
+  permissions  permissions @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  roles        roles       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model roles {
+  id               String             @id
+  code             String             @unique
+  nameFa           String
+  description      String?
+  isSystem         Boolean            @default(true)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime
+  role_permissions role_permissions[]
+  users            users[]
+}
+
+model special_purchase_requests {
+  id                  String        @id
+  code                String        @unique
+  mode                String
+  blockCode           String        @default("")
+  floorCode           String        @default("")
+  scopeLabel          String
+  leafCode            String
+  leaf                Json          @default("{}")
+  metrehKey           String
+  title               String
+  unit                String
+  cls                 ItemClass
+  kind                MaterialKind
+  metrehQty           Decimal       @db.Decimal(18, 4)
+  orderedBefore       Decimal       @default(0) @db.Decimal(18, 4)
+  allowedQty          Decimal       @db.Decimal(18, 4)
+  requestedQty        Decimal       @db.Decimal(18, 4)
+  emergency           Boolean       @default(false)
+  emergencyReason     String        @default("")
+  qcInspectorIds      String[]      @default([])
+  stage               PurchaseStage @default(TECH_EXPERT)
+  rejectText          String        @default("")
+  revision            Int           @default(1)
+  createdById         String
+  createdByName       String
+  createdAt           String
+  createdTime         String
+  emergencyApprovedBy String?
+  techExpertBy        String?
+  techManagerBy       String?
+  deputyBy            String?
+  process             Json?
+  events              Json          @default("[]")
+  users               users         @relation(fields: [createdById], references: [id])
+
+  @@index([createdAt])
+  @@index([metrehKey])
+  @@index([mode, blockCode, leafCode])
+  @@index([stage])
+}
+
+model statement_reads {
+  id                 String             @id
+  statementId        String
+  contractorId       String
+  userId             String
+  readAt             DateTime           @default(now())
+  statement_requests statement_requests @relation(fields: [statementId], references: [id], onDelete: Cascade)
+  users              users              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([statementId, contractorId])
+  @@index([statementId])
+}
+
+model statement_requests {
+  id                String               @id
+  code              String               @unique
+  no                Int
+  revision          Int                  @default(1)
+  contractNo        String
+  contractor        String
+  subject           String
+  block             String
+  scopeLabel        String
+  date              String
+  initialAmount     Decimal              @db.Decimal(18, 0)
+  increasePct       Decimal              @db.Decimal(5, 2)
+  lines             Json
+  money             Json
+  checks            Json
+  stage             StatementStage       @default(TECHNICAL)
+  rejectKind        StatementRejectKind?
+  rejectText        String               @default("")
+  adjustments       Json                 @default("[]")
+  createdById       String
+  createdByName     String
+  createdAt         String
+  managerApprovedBy String?
+  deputyApprovedBy  String?
+  financeSentAt     String?
+  events            Json                 @default("[]")
+  statement_reads   statement_reads[]
+  users             users                @relation(fields: [createdById], references: [id])
+
+  @@unique([contractNo, no])
+  @@index([contractNo, date])
+  @@index([stage])
+}
+
+model task_actions {
+  id        String         @id
+  taskId    String
+  userId    String
+  type      TaskActionType
+  note      String?
+  createdAt DateTime       @default(now())
+  taskbox   taskbox        @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  users     users          @relation(fields: [userId], references: [id])
+}
+
+model taskbox {
+  id                              String         @id
+  title                           String
+  description                     String?
+  refType                         String
+  refId                           String?
+  fromUserId                      String
+  toUserId                        String
+  priority                        TaskPriority   @default(NORMAL)
+  status                          TaskStatus     @default(PENDING)
+  isRead                          Boolean        @default(false)
+  dueDate                         DateTime?
+  createdAt                       DateTime       @default(now())
+  updatedAt                       DateTime
+  href                            String?
+  closedAt                        DateTime?
+  closedBy                        String?
+  dedupeKey                       String?
+  discipline                      String?
+  domain                          TaskDomain     @default(ALERT)
+  entityCode                      String?
+  entityId                        String?
+  ownerIds                        String[]       @default([])
+  ownerRole                       String         @default("")
+  requiresAction                  Boolean        @default(true)
+  stage                           String         @default("")
+  zone                            String?
+  task_actions                    task_actions[]
+  users_taskbox_fromUserIdTousers users          @relation("taskbox_fromUserIdTousers", fields: [fromUserId], references: [id])
+  users_taskbox_toUserIdTousers   users          @relation("taskbox_toUserIdTousers", fields: [toUserId], references: [id])
+
+  @@unique([dedupeKey, toUserId])
+  @@index([domain, entityId, status])
+  @@index([fromUserId])
+  @@index([ownerRole, status])
+  @@index([refType, refId])
+  @@index([toUserId, status])
+}
+
+model unit_bank_entries {
+  id    String @id
+  name  String @unique
+  order Int    @default(0)
+}
+
+model units {
+  id                         String                       @id
+  name                       String                       @unique
+  kind                       String                       @default("BOTH")
+  execution_estimates        execution_estimates[]
+  execution_measures         execution_measures[]
+  material_estimate_quarters material_estimate_quarters[]
+  material_estimates         material_estimates[]
+  material_measures          material_measures[]
+  materials                  materials[]
+}
+
+model users {
+  id                                                 String                      @id
+  username                                           String                      @unique
+  password                                           String
+  firstName                                          String
+  lastName                                           String
+  nationalCode                                       String?                     @unique
+  phone                                              String?
+  email                                              String?
+  avatar                                             String?
+  isActive                                           Boolean                     @default(true)
+  lastLoginAt                                        DateTime?
+  createdAt                                          DateTime                    @default(now())
+  updatedAt                                          DateTime
+  roleId                                             String
+  blockScope                                         String[]                    @default([])
+  zone                                               String?
+  discipline                                         PermitDiscipline?
+  contractorId                                       String?
+  mustChangePassword                                 Boolean                     @default(false)
+  audit_logs                                         audit_logs[]
+  contract_end_requests                              contract_end_requests[]
+  contractor_requests                                contractor_requests[]
+  daily_reports                                      daily_reports[]
+  execution_measures                                 execution_measures[]
+  execution_metreh_cards                             execution_metreh_cards[]
+  goods_exits                                        goods_exits[]
+  goods_reads                                        goods_reads[]
+  goods_requests                                     goods_requests[]
+  letter_reads                                       letter_reads[]
+  material_measures                                  material_measures[]
+  metreh_cards                                       metreh_cards[]
+  new_works                                          new_works[]
+  notification_reads                                 notification_reads[]
+  permit_requests_permit_requests_createdByIdTousers permit_requests[]           @relation("permit_requests_createdByIdTousers")
+  permit_requests_permit_requests_inspectorIdTousers permit_requests[]           @relation("permit_requests_inspectorIdTousers")
+  special_purchase_requests                          special_purchase_requests[]
+  statement_reads                                    statement_reads[]
+  statement_requests                                 statement_requests[]
+  task_actions                                       task_actions[]
+  taskbox_taskbox_fromUserIdTousers                  taskbox[]                   @relation("taskbox_fromUserIdTousers")
+  taskbox_taskbox_toUserIdTousers                    taskbox[]                   @relation("taskbox_toUserIdTousers")
+  contractors                                        contractors?                @relation(fields: [contractorId], references: [id])
+  roles                                              roles                       @relation(fields: [roleId], references: [id])
+  warehouse_receipts                                 warehouse_receipts[]
+  wbs_documents                                      wbs_documents[]
+  wbs_task_dates                                     wbs_task_dates[]
+  wbs_task_permits                                   wbs_task_permits[]
+
+  @@index([contractorId])
+  @@index([roleId])
+}
+
+model warehouse_entries {
+  id                 String              @id
+  stockId            String
+  processId          String?
+  quantity           Decimal             @db.Decimal(18, 4)
+  kind               MaterialKind
+  createdAt          DateTime            @default(now())
+  purchase_processes purchase_processes? @relation(fields: [processId], references: [id])
+  warehouse_stock    warehouse_stock     @relation(fields: [stockId], references: [id])
+}
+
+model warehouse_exits {
+  id                 String             @id
+  requestId          String             @unique
+  stockId            String
+  actualQty          Decimal            @db.Decimal(18, 4)
+  deliveryPlace      String
+  createdAt          DateTime           @default(now())
+  warehouse_requests warehouse_requests @relation(fields: [requestId], references: [id])
+  warehouse_stock    warehouse_stock    @relation(fields: [stockId], references: [id])
+}
+
+model warehouse_receipts {
+  id            String       @id
+  code          String       @unique
+  kind          MaterialKind
+  title         String
+  cls           ItemClass
+  unit          String
+  qty           Decimal      @db.Decimal(18, 4)
+  supplier      String       @default("")
+  receiver      String       @default("")
+  date          String
+  time          String
+  note          String       @default("")
+  purchaseId    String?
+  purchaseCode  String?
+  location      String       @default("")
+  createdById   String
+  createdByName String
+  purchasePrice Decimal?     @db.Decimal(18, 0)
+  users         users        @relation(fields: [createdById], references: [id])
+
+  @@index([date])
+  @@index([title, unit])
+}
+
+model warehouse_request_items {
+  id                 String             @id
+  requestId          String
+  measureId          String
+  qty                Decimal            @db.Decimal(18, 4)
+  material_measures  material_measures  @relation(fields: [measureId], references: [id])
+  warehouse_requests warehouse_requests @relation(fields: [requestId], references: [id], onDelete: Cascade)
+}
+
+model warehouse_requests {
+  id                      String                    @id
+  contractId              String?
+  locationId              String
+  emergency               Boolean                   @default(false)
+  note                    String?
+  status                  String                    @default("PENDING")
+  createdAt               DateTime                  @default(now())
+  warehouse_exits         warehouse_exits?
+  warehouse_request_items warehouse_request_items[]
+  contracts               contracts?                @relation(fields: [contractId], references: [id])
+  work_locations          work_locations            @relation(fields: [locationId], references: [id])
+}
+
+model warehouse_settings {
+  id           String   @id @default("global")
+  stockControl Boolean  @default(true)
+  unlimited    String[] @default([])
+  updatedAt    DateTime @default(now())
+}
+
+model warehouse_stock {
+  id                String              @id
+  materialId        String              @unique
+  quantity          Decimal             @default(0) @db.Decimal(18, 4)
+  unlimited         Boolean             @default(false)
+  warehouse_entries warehouse_entries[]
+  warehouse_exits   warehouse_exits[]
+  materials         materials           @relation(fields: [materialId], references: [id])
+}
+
+model wbs_documents {
+  id            String  @id
+  rev           Int     @unique
+  source        String  @default("import")
+  projectName   String
+  note          String  @default("")
+  isActive      Boolean @default(false)
+  doc           Json
+  createdById   String
+  createdByName String
+  createdAt     String
+  users         users   @relation(fields: [createdById], references: [id])
+
+  @@index([isActive])
+}
+
+model wbs_nodes {
+  id                 String               @id
+  projectId          String
+  parentId           String?
+  code               String
+  title              String
+  level              Int
+  unit               String?
+  phase              String?
+  subphase           String?
+  execution_measures execution_measures[]
+  material_measures  material_measures[]
+  permit_types       permit_types[]
+  wbs_nodes          wbs_nodes?           @relation("wbs_nodesTowbs_nodes", fields: [parentId], references: [id])
+  other_wbs_nodes    wbs_nodes[]          @relation("wbs_nodesTowbs_nodes")
+  projects           projects             @relation(fields: [projectId], references: [id])
+
+  @@unique([projectId, code])
+  @@index([parentId])
+}
+
+model wbs_task_dates {
+  id            String  @id
+  mode          String
+  blockCode     String  @default("")
+  floorCode     String  @default("")
+  leafCode      String
+  startDate     String
+  endDate       String
+  durationDays  Int
+  source        String  @default("manual")
+  mspUid        String?
+  updatedById   String
+  updatedByName String
+  updatedAt     String
+  users         users   @relation(fields: [updatedById], references: [id])
+
+  @@unique([mode, blockCode, floorCode, leafCode])
+  @@index([blockCode, leafCode])
+}
+
+model wbs_task_permits {
+  id            String   @id
+  mode          String
+  blockCode     String   @default("")
+  floorCode     String   @default("")
+  leafCode      String
+  required      Boolean  @default(true)
+  permitNames   String[] @default([])
+  updatedById   String
+  updatedByName String
+  updatedAt     String
+  users         users    @relation(fields: [updatedById], references: [id])
+
+  @@unique([mode, blockCode, floorCode, leafCode])
+  @@index([leafCode])
+}
+
+model work_locations {
+  id                 String               @id
+  kind               LocationKind
+  blockId            String?
+  floorId            String?
+  label              String
+  execution_measures execution_measures[]
+  material_measures  material_measures[]
+  purchase_requests  purchase_requests[]
+  warehouse_requests warehouse_requests[]
+  blocks             blocks?              @relation(fields: [blockId], references: [id])
+  floors             floors?              @relation(fields: [floorId], references: [id])
+
+  @@index([kind, blockId, floorId])
+}
+
+model work_orders {
+  id              String     @id
+  contractId      String?
+  title           String
+  description     String?
+  status          String     @default("PENDING")
+  createdAt       DateTime   @default(now())
+  ackAt           DateTime?
+  ackById         String?
+  ackByName       String?
+  blockCode       String?
+  closeAt         DateTime?
+  closeById       String?
+  closeByName     String?
+  code            String     @unique
+  dueDate         DateTime?
+  floorCode       String?
+  issuedAt        DateTime?
+  issuedById      String?
+  issuedByName    String?
+  requestedById   String?
+  requestedByName String?
+  revision        Int        @default(0)
+  serial          Int
+  stage           String     @default("issued")
+  wbsLeafCode     String?
+  contracts       contracts? @relation(fields: [contractId], references: [id])
+
+  @@index([blockCode])
+  @@index([stage])
+}
+
+model worker_takings {
+  id            String        @id
+  workerId      String
+  date          String
+  mode          String
+  contractNo    String?
+  contractLabel String        @default("")
+  title         String
+  description   String
+  wage          Decimal       @db.Decimal(18, 0)
+  createdById   String
+  createdByName String
+  createdAt     DateTime      @default(now())
+  casual_labors casual_labors @relation(fields: [workerId], references: [id])
+
+  @@unique([workerId, date])
+  @@index([contractNo, date])
+}
+
+enum AttachmentKind {
+  LETTER
+  SEND_DOC
+}
+
+enum ContractEndDecision {
+  APPROVE
+  REJECT
+}
+
+enum ContractEndFileKind {
+  TECH_DOC
+  END_DOC
+  ASBUILT_DOC
+}
+
+enum ContractEndKind {
+  CANCEL
+  TERMINATION
+  HANDOVER
+}
+
+enum ContractEndStage {
+  MANAGER
+  CONTRACT_OFFICE
+  MANAGER_APPROVAL
+  DEPUTY_APPROVAL
+  TECH_EXPERT
+  INSPECTORS
+  FINAL_FORM
+  SUP_FIX
+  FINAL_ROUND
+  CLOSED
+  RETURNED
+}
+
+enum ContractStatus {
+  DRAFT
+  PENDING_APPROVAL
+  ACTIVE
+  EXTENDED
+  TEMP_HANDED
+  FINAL_HANDED
+  TERMINATED
+  CANCELLED
+}
+
+enum ContractorRequestFileKind {
+  ID_CARD
+  OFFICIAL_GAZETTE
+  LATEST_CHANGES
+  CONTRACT_PDF
+}
+
+enum ContractorRequestStage {
+  SUP_REQUEST
+  CONTRACT_OFFICE
+  MANAGER_APPROVAL
+  DEPUTY_APPROVAL
+  CLOSED
+  RETURNED
+  CANCELLED
+}
+
+enum GoodsCardState {
+  NONE
+  CONVERTED
+  SKIPPED
+}
+
+enum GoodsSlip {
+  PENDING
+  CONFIRMED
+}
+
+enum GoodsStage {
+  EXPERT
+  SUPPORT
+  DONE
+  RETURNED
+  SUPERVISOR
+}
+
+enum ItemClass {
+  MATERIAL
+  EQUIPMENT
+}
+
+enum LetterContentType {
+  ORIGINAL
+  REPLY
+  FOLLOWUP
+}
+
+enum LetterDirection {
+  OUTGOING
+  INCOMING
+}
+
+enum LetterStage {
+  REVIEW
+  CIRCULATION
+  ARCHIVED
+  RETURNED
+  WITHDRAWN
+}
+
+enum LocationKind {
+  FLOOR_IN_BLOCK
+  WHOLE_BLOCK
+  WHOLE_PROJECT
+}
+
+enum MaterialKind {
+  GENERAL
+  SPECIAL
+}
+
+enum NewWorkStage {
+  SUP_REQUEST
+  CONTRACT_OFFICE
+  MANAGER_APPROVAL
+  CONTRACT_EDIT
+  CLOSED
+  RETURNED
+  CANCELLED
+}
+
+enum NoticeLevel {
+  INFO
+  WARN
+  CRITICAL
+}
+
+enum PermitDiscipline {
+  STRUCTURE
+  MECHANICAL
+  ELECTRICAL
+  ARCHITECTURE
+  SURVEY
+}
+
+enum PermitStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUP_REVIEW
+}
+
+enum PersonType {
+  NATURAL
+  LEGAL
+}
+
+enum PurchaseStage {
+  EMERGENCY
+  TECH_EXPERT
+  TECH_MANAGER
+  DEPUTY
+  SUPPORT
+  RETURNED
+}
+
+enum StatementRejectKind {
+  DURATION
+  PERMIT
+  CEILING
+  MANAGEMENT
+}
+
+enum StatementStage {
+  TECHNICAL
+  SUPERVISOR
+  MANAGER
+  DEPUTY
+  CONTRACT_OFFICE
+  CLOSED
+  RETURNED
+}
+
+enum TaskActionType {
+  CREATE
+  OPEN
+  APPROVE
+  REJECT
+  REQUEST_CHANGES
+  REDIRECT
+  ARCHIVE
+}
+
+enum TaskDomain {
+  ALERT
+  PERMIT
+  STATEMENT
+  PURCHASE
+  GOODS
+  GOODS_EXIT
+  WAREHOUSE
+  LETTER
+  CONTRACT_END
+  HANDOVER
+  DAILY_REPORT
+  METREH
+  CONTRACTOR
+  NEW_WORK
+  EXTENSION
+  WORK_ORDER
+}
+
+enum TaskPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  APPROVED
+  REJECTED
+  CHANGES_REQUESTED
+  REDIRECTED
+  ARCHIVED
+}

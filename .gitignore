@@ -1,0 +1,29 @@
+# dependencies / build output
+node_modules/
+.next/
+out/
+build/
+dist/
+tsconfig.tsbuildinfo
+next-env.d.ts
+
+# secrets and local config — هرگز کامیت نشود
+.env
+.env.*
+!.env.example
+
+# لاگ‌ها و خروجی‌های موقت
+logs/
+*.log
+build.log
+dev.log
+standalone.log
+
+# شواهد و خروجی راستی‌آزمایی (حاوی نام واقعی کاربران)
+shots/
+reports/
+ui-query-*.txt
+
+# OS
+.DS_Store
+Thumbs.db
