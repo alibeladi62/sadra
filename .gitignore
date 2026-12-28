@@ -19,10 +19,14 @@ build.log
 dev.log
 standalone.log
 
-# شواهد و خروجی راستی‌آزمایی (حاوی نام واقعی کاربران)
-shots/
-reports/
-ui-query-*.txt
+# شواهد و خروجی راستی‌آزمایی (حاوی نام واقعی کاربران) — فقط در ریشهٔ مخزن
+/shots/
+/reports/
+/ui-query-*.txt
+
+# دامپ دیتابیس هرگز به مخزن عمومی نرود
+*.dump
+*.sql.gz
 
 # OS
 .DS_Store

@@ -12,6 +12,9 @@ for (const f of ['.env', '.env.development']) {
   } catch {}
 }
 let bad = 0
+// Only credential-bearing keys may block a commit. Hosts and ports are not secrets,
+// and treating them as such made every run report BLOCKED, which trains people to ignore it.
+const SECRET_KEY = /(PASS|SECRET|TOKEN|KEY|CRED|AUTH_URL_|_DSN)|^DATABASE_URL$/
 for (const [k, v] of pairs) {
   if (!v || v.length < 5) continue
   let hits = ''
@@ -20,11 +23,13 @@ for (const [k, v] of pairs) {
   } catch {
     hits = ''
   }
-  if (hits) {
+  if (!hits) {
+    console.log(`clean ${k}`)
+  } else if (SECRET_KEY.test(k)) {
     bad++
     console.log(`LEAK ${k} -> ${hits.split('\n').join(', ')}`)
   } else {
-    console.log(`clean ${k}`)
+    console.log(`info ${k} (non-secret) -> ${hits.split('\n').join(', ')}`)
   }
 }
 const weak = pairs.filter(([, v]) => /^(123456|password|admin)$/i.test(v)).map(([k]) => k)
