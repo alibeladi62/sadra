@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client'
 import { db } from '@/lib/prisma'
-import { jalaliYear, toFa } from '@/lib/jalali'
+import { toFa, yearOfDate } from '@/lib/jalali'
 import type { DocSpec } from './registry'
 
 type Row = Record<string, unknown>
@@ -11,24 +11,31 @@ interface DocDelegate {
 
 const at = (table: string) => (db as unknown as Record<string, DocDelegate>)[table]
 
-const PAD = 4
-
-function scopeToken(spec: DocSpec, row: Row): string {
-  if (!spec.scopeField) return ''
-  const raw = String(row[spec.scopeField] ?? '').trim()
-  return raw ? raw.replace(/[\s\u200c]+/g, '').replace(/[^A-Za-z0-9_-]/g, '').toUpperCase() : ''
+/** فقط حرف و رقم و خط فاصله در شماره می‌ماند؛ نام بلوک‌ها ASCII است (A1، Z3، SITE) */
+function token(value: unknown): string {
+  return String(value ?? '').trim().replace(/[\s\u200c]+/g, '').replace(/[^A-Za-z0-9_-]/g, '').toUpperCase()
 }
 
-/** `PMT-A1-1405-` — پیشوندِ یکسان هم‌معنی با یک شمارندهٔ مستقل */
+/** شمارهٔ عقد `1405-07` به `07` تبدیل می‌شود تا در میانهٔ شمارهٔ مدرک بنشیند */
+function contractToken(spec: DocSpec, row: Row): string {
+  if (!spec.contractNoField) return ''
+  const raw = token(row[spec.contractNoField])
+  if (!raw) return ''
+  const tail = raw.includes('-') ? raw.slice(raw.lastIndexOf('-') + 1) : raw
+  return tail.replace(/\D/g, '').padStart(2, '0')
+}
+
+/** `PRM-1405-A1-` یا `STM-1405-07-` — پیشوندِ یکسان هم‌معنی با یک شمارندهٔ مستقل */
 export function codeHead(spec: DocSpec, row: Row): string {
-  const scope = scopeToken(spec, row)
-  const year = jalaliYear((row.date as string) || new Date())
-  return `${spec.prefix}${scope ? `-${scope}` : ''}-${year}-`
+  const year = yearOfDate((row[spec.dateField] as string | Date | null) || new Date())
+  const block = spec.blockField ? token(row[spec.blockField]) : ''
+  const contract = contractToken(spec, row)
+  return [spec.prefix, String(year), block, contract].filter(Boolean).join('-') + '-'
 }
 
-// شماره‌ها در دیتابیسِ اصلی هیچ sequence‌ای نداشتند (pg_sequences خالی است)، پس
-// شمارنده از خودِ جدول خوانده می‌شود. چون دنباله هم‌عرض پد شده، بیشترینِ
-// رشته‌ای همان بیشترینِ عددی است.
+// دیتابیسِ اصلی هیچ sequence‌ای نداشت (pg_sequences خالی است)، پس شمارنده از
+// خودِ جدول خوانده می‌شود. چون دنباله هم‌عرض پد شده، بیشترینِ رشته‌ای همان
+// بیشترینِ عددی است.
 export async function nextCode(spec: DocSpec, row: Row): Promise<string> {
   const head = codeHead(spec, row)
   const last = await at(spec.table).findFirst({
@@ -37,22 +44,25 @@ export async function nextCode(spec: DocSpec, row: Row): Promise<string> {
     select: { code: true },
   })
   const n = last ? Number(String(last.code).slice(head.length)) + 1 : 1
-  return `${head}${String(n).padStart(PAD, '0')}`
+  return `${head}${String(n).padStart(spec.width, '0')}`
 }
 
+/** شمارندهٔ درون‌عقدی؛ برای مدارکی که شمارهٔ عقد در میانه دارند، در همان عقد می‌شمارد */
 export async function nextSerial(spec: DocSpec, row: Row): Promise<number> {
-  if (!spec.serialField) throw new Error(`${spec.key}: سریالِ درون‌عقدی ندارد`)
+  if (!spec.serialField) throw new Error(`${spec.key}: ستون شمارنده ندارد`)
+  const where: Row = spec.contractNoField ? { [spec.contractNoField]: row[spec.contractNoField] } : {}
   const last = await at(spec.table).findFirst({
-    where: { [spec.serialField]: row[spec.serialField] },
-    orderBy: { serial: 'desc' },
-    select: { serial: true },
+    where,
+    orderBy: { [spec.serialField]: 'desc' },
+    select: { [spec.serialField]: true },
   })
-  return Number(last?.serial ?? 0) + 1
+  return Number(last?.[spec.serialField] ?? 0) + 1
 }
 
-export async function codeFields(spec: DocSpec, row: Row): Promise<{ code: string; serial?: number }> {
-  const fields: { code: string; serial?: number } = { code: await nextCode(spec, row) }
-  if (spec.serialField) fields.serial = await nextSerial(spec, row)
+/** هر دو فیلدی که هنگام ساختِ مدرک باید پر شود: code و شمارندهٔ درون‌عقدی */
+export async function codeFields(spec: DocSpec, row: Row): Promise<Row> {
+  const fields: Row = { code: await nextCode(spec, row) }
+  if (spec.serialField) fields[spec.serialField] = await nextSerial(spec, row)
   return fields
 }
 

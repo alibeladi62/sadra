@@ -64,6 +64,20 @@ export function jalaliYear(value: Date | string | number | null | undefined): nu
   return Number(faToNum(faShortFmt.format(d)).slice(0, 4))
 }
 
+// `statement_requests.date` و همتایانش رشته‌اند و جلالی نوشته می‌شوند
+// (`1405-03-20`)؛ اگر همان‌جا به میلادی تفسیر شوند سالِ شماره غلط می‌شود
+// بازهٔ `12xx–14xx` با هیچ تاریخ میلادیِ این پروژه اشتباه نمی‌شود
+const JALALI_HEAD = /^(1[2-4]\d{2})[-/.]\d{1,2}[-/.]\d{1,2}/
+
+/** سالِ مدرک از هر دو قرارداد: رشتهٔ جلالی مستقیم، `Date` و ISO میلادی با تبدیل */
+export function yearOfDate(value: Date | string | number | null | undefined): number {
+  if (typeof value === 'string') {
+    const m = JALALI_HEAD.exec(faToNum(value.trim()))
+    if (m) return Number(m[1])
+  }
+  return jalaliYear(value)
+}
+
 /** تاریخ میلادی به شکل `YYYY-MM-DD` (برای فیلدهای متنی دیتابیس) */
 export function todayLatin(offsetDays = 0): string {
   const d = new Date()
