@@ -58,6 +58,12 @@ export function faDateTime(value: Date | string | number | null | undefined): st
   return d ? `${faDateFmt.format(d)} · ${faTimeFmt.format(d)}` : '—'
 }
 
+/** سال جلالیِ یک تاریخ به عدد لاتین — مبنای شماره‌گذاری مدارک */
+export function jalaliYear(value: Date | string | number | null | undefined): number {
+  const d = asDate(value) ?? new Date()
+  return Number(faToNum(faShortFmt.format(d)).slice(0, 4))
+}
+
 /** تاریخ میلادی به شکل `YYYY-MM-DD` (برای فیلدهای متنی دیتابیس) */
 export function todayLatin(offsetDays = 0): string {
   const d = new Date()
