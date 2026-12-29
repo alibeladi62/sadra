@@ -103,7 +103,7 @@ export const DOCS: Record<DocKey, DocSpec> = {
     blockField: 'blockCode',
     contractNoField: 'contractNo',
     serialField: 'serial',
-    note: 'پیشوند پیشنهادی — شاهد ندارد',
+    note: 'پیشوند پیشنهادی — تاپید مالک (شاهد زنده ندارد)',
   },
   extension: {
     key: 'extension',
@@ -114,7 +114,7 @@ export const DOCS: Record<DocKey, DocSpec> = {
     width: 4,
     dateField: 'createdAt',
     serialField: 'serial',
-    note: 'پیشوند پیشنهادی — شاهد ندارد',
+    note: 'پیشوند پیشنهادی — تاپید مالک (شاهد زنده ندارد)',
   },
   'new-work': {
     key: 'new-work',
@@ -126,7 +126,7 @@ export const DOCS: Record<DocKey, DocSpec> = {
     dateField: 'date',
     blockField: 'blockCode',
     serialField: 'serial',
-    note: 'پیشوند پیشنهادی — شاهد ندارد',
+    note: 'پیشوند پیشنهادی — تاپید مالک (شاهد زنده ندارد)',
   },
   'work-order': {
     key: 'work-order',
@@ -138,7 +138,7 @@ export const DOCS: Record<DocKey, DocSpec> = {
     dateField: 'createdAt',
     blockField: 'blockCode',
     serialField: 'serial',
-    note: 'پیشوند پیشنهادی — شاهد ندارد',
+    note: 'پیشوند پیشنهادی — تاپید مالک (شاهد زنده ندارد)',
   },
   goods: { key: 'goods', fa: 'درخواست کالا از انبار', table: 'goods_requests', prefix: 'WHR', domain: 'GOODS', width: 4, dateField: 'date', note: 'در شمارهٔ واقعی بلوک نمی‌گیرد (WHR-1405-0006)' },
   'goods-exit': { key: 'goods-exit', fa: 'حواله خروج کالا', table: 'goods_exits', prefix: 'ISS', domain: 'GOODS_EXIT', width: 4, dateField: 'date', note: 'حواله خروج در شمارهٔ واقعی بلوک نمی‌گیرد' },

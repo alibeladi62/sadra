@@ -420,6 +420,7 @@ model floors {
   name           String
   level          Int
   blockId        String
+  area           Decimal?         @db.Decimal(12, 2)
   blocks         blocks           @relation(fields: [blockId], references: [id], onDelete: Cascade)
   work_locations work_locations[]
 
@@ -1173,6 +1174,8 @@ model wbs_nodes {
   unit               String?
   phase              String?
   subphase           String?
+  mode               String?
+  weight             Decimal?             @db.Decimal(10, 5)
   execution_measures execution_measures[]
   material_measures  material_measures[]
   permit_types       permit_types[]
