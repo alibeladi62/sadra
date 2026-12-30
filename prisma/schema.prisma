@@ -1056,6 +1056,7 @@ model users {
   wbs_documents                                      wbs_documents[]
   wbs_task_dates                                     wbs_task_dates[]
   wbs_task_permits                                   wbs_task_permits[]
+  wbs_task_progress                                  wbs_task_progress[]
 
   @@index([contractorId])
   @@index([roleId])
@@ -1175,6 +1176,7 @@ model wbs_nodes {
   phase              String?
   subphase           String?
   mode               String?
+  scope              String?
   weight             Decimal?             @db.Decimal(10, 5)
   execution_measures execution_measures[]
   material_measures  material_measures[]
@@ -1222,6 +1224,24 @@ model wbs_task_permits {
 
   @@unique([mode, blockCode, floorCode, leafCode])
   @@index([leafCode])
+}
+
+model wbs_task_progress {
+  id            String  @id
+  mode          String
+  blockCode     String  @default("")
+  floorCode     String  @default("")
+  leafCode      String
+  progress      Decimal @db.Decimal(5, 2)
+  note          String  @default("")
+  source        String  @default("manual")
+  updatedById   String
+  updatedByName String
+  updatedAt     String
+  users         users   @relation(fields: [updatedById], references: [id])
+
+  @@unique([mode, blockCode, floorCode, leafCode])
+  @@index([blockCode, leafCode])
 }
 
 model work_locations {

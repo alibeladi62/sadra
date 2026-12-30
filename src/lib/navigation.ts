@@ -41,6 +41,7 @@ export const NAVIGATION: NavItem[] = [
     children: [
       { key: 'letters', label: 'نامه‌ها', href: '/technical/letters', perm: ['P6', 'P33', 'P32'], icon: 'fileText' },
       { key: 'wbs', label: 'ساختار WBS', href: '/technical/wbs', perm: ['P11'], icon: 'cluster' },
+      { key: 'progress', label: 'پیشرفت فیزیکی', href: '/technical/progress', perm: ['P11', 'P23', 'P5'], icon: 'fund' },
       { key: 'gantt', label: 'گانت چارت', href: '/technical/gantt', perm: ['P12'], icon: 'barChart' },
       { key: 'estimate-materials', label: 'برآورد مصالح', href: '/technical/estimates/materials', perm: ['P9'], icon: 'calculator' },
       { key: 'estimate-execution', label: 'برآورد اجرا', href: '/technical/estimates/execution', perm: ['P10'], icon: 'calculator' },

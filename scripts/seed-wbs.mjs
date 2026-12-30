@@ -83,6 +83,7 @@ for (const type of ['main', 'z']) {
       title: SKELETON.title,
       level: 1,
       mode: type,
+      scope: 'block',
       weight: SKELETON.weight,
       phase: SKELETON.code,
     },
@@ -91,21 +92,22 @@ for (const type of ['main', 'z']) {
 
   for (const [pid, phaseName] of Object.entries(WBS.phaseNames[type])) {
     const weight = WBS.phaseWeights[type][pid]
+    const scope = WBS.phaseIds[type].floor.includes(pid) ? 'floor' : 'block'
     const phaseId = `wbn-${type}-p${pid}`
     await db.wbs_nodes.create({
-      data: { id: phaseId, projectId: project.id, code: `${type}:${pid}`, title: phaseName, level: 1, mode: type, weight, phase: pid },
+      data: { id: phaseId, projectId: project.id, code: `${type}:${pid}`, title: phaseName, level: 1, mode: type, scope, weight, phase: pid },
     })
     nodesMade++
 
     for (const sub of WBS.phaseStructures[type][pid]?.subs ?? []) {
       const subId = `wbn-${type}-s${sub.code}`
       await db.wbs_nodes.create({
-        data: { id: subId, projectId: project.id, parentId: phaseId, code: `${type}:${sub.code}`, title: sub.name, level: 2, mode: type, weight: sub.weight, phase: pid, subphase: sub.code },
+        data: { id: subId, projectId: project.id, parentId: phaseId, code: `${type}:${sub.code}`, title: sub.name, level: 2, mode: type, scope, weight: sub.weight, phase: pid, subphase: sub.code },
       })
       nodesMade++
       for (const task of sub.tasks) {
         await db.wbs_nodes.create({
-          data: { id: `wbn-${type}-t${task.code}`, projectId: project.id, parentId: subId, code: `${type}:${task.code}`, title: task.name, level: 3, mode: type, weight: task.weight, phase: pid, subphase: sub.code },
+          data: { id: `wbn-${type}-t${task.code}`, projectId: project.id, parentId: subId, code: `${type}:${task.code}`, title: task.name, level: 3, mode: type, scope, weight: task.weight, phase: pid, subphase: sub.code },
         })
         nodesMade++
       }

@@ -1,4 +1,5 @@
 import { db } from '@/lib/prisma'
+import { buildBoard } from '@/lib/wbs/progress'
 import { toFa, faDate } from '@/lib/jalali'
 import type { Column, Row } from '@/components/ui/data-table'
 
@@ -16,32 +17,35 @@ const STAGE_STATE: Record<string, string> = {
 }
 
 export async function reportProgress(): Promise<ReportData> {
-  const blocks = await db.blocks.findMany({ orderBy: { code: 'asc' }, include: { floors: true } })
-  const [tasks, dates] = await Promise.all([db.wbs_nodes.count(), db.wbs_task_dates.count()])
+  const board = await buildBoard()
+  const rows: Row[] = board.blocks.map((b) => ({
+    id: b.code,
+    cells: {
+      code: b.code,
+      share: `${toFa(b.share.toFixed(2))}٪`,
+      sk: `${toFa(b.skeletonPct.toFixed(0))}٪`,
+      wbs: `${toFa((b.total - 30 * (b.skeletonPct / 100)).toFixed(2))}٪`,
+      pct: { text: `${toFa(b.total.toFixed(2))}٪`, tone: b.total >= 99.5 ? 'green' : b.total > 0 ? 'blue' : 'default' },
+      effect: toFa(((b.share * b.total) / 100).toFixed(3)),
+    },
+  }))
   return {
     title: 'گزارش پیشرفت',
-    subtitle: tasks === 0 ? 'درخت کار هنوز تعریف نشده؛ پیشرفت قابل محاسبه نیست' : `${toFa(tasks)} گرهٔ کاری`,
+    subtitle:
+      board.entries === 0
+        ? `${toFa(board.blocks.length)} بلوک وزن‌دار آماده است — هنوز درصدی ثبت نشده`
+        : `${toFa(board.entries)} ثبتِ پیشرفت — پیشرفت کل پروژه ${toFa(board.project.toFixed(2))}٪`,
     empty: 'بلوکی برای سنجش پیشرفت نیست',
-    scrollX: 900,
+    scrollX: 950,
     columns: [
       { title: 'بلوک', key: 'code', width: 110, mono: true },
-      { title: 'نام', key: 'name', width: 200 },
-      { title: 'زون', key: 'zone', width: 90, mono: true },
-      { title: 'طبقات', key: 'floors', width: 100, align: 'center' },
-      { title: 'بازهٔ زمانی کار', key: 'dates', width: 220, mono: true },
-      { title: 'درصد پیشرفت', key: 'pct', width: 140, align: 'center' },
+      { title: 'سهم از پروژه', key: 'share', width: 130, align: 'center' },
+      { title: 'اسکلت (وزن ۳۰)', key: 'sk', width: 130, align: 'center' },
+      { title: 'فازها (وزن ۷۰)', key: 'wbs', width: 140, align: 'center' },
+      { title: 'پیشرفت بلوک', key: 'pct', width: 140, align: 'center' },
+      { title: 'اثر در پروژه (٪)', key: 'effect', width: 150, align: 'center', mono: true },
     ],
-    rows: blocks.map((b) => ({
-      id: b.id,
-      cells: {
-        code: b.code,
-        name: b.name,
-        zone: b.zone,
-        floors: toFa(b.floors.length),
-        dates: dates ? toFa(dates) + ' بازه ثبت‌شده' : '',
-        pct: tasks === 0 ? '—' : '',
-      },
-    })),
+    rows,
   }
 }
 
