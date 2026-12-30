@@ -9,6 +9,19 @@ export function faToNum(input: string): string {
   return input.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
 }
 
+// `statement_requests.date` و همتایانش رشته‌اند و جلالی نوشته می‌شوند
+// (`1405-03-20`)؛ اگر به `new Date()` داده شوند سالِ میلادیِ ۱۴۰۵ ساخته می‌شود
+// بازهٔ `12xx–14xx` با هیچ تاریخ میلادیِ این پروژه اشتباه نمی‌شود
+const JALALI_HEAD = /^(1[2-4]\d{2})[-/.]\d{1,2}[-/.]\d{1,2}/
+const FA_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند']
+
+/** رشتهٔ جلالی را همان‌طور می‌خواند: «۳۰ مهر ۱۴۰۵» */
+function jalaliText(value: string): string {
+  const [y, m, d] = faToNum(value.trim()).split(/[-/.]/).map(Number)
+  if (!y || !m || !d || m > 12) return toFa(value)
+  return `${toFa(d)} ${FA_MONTHS[m - 1]} ${toFa(y)}`
+}
+
 const faDateFmt = new Intl.DateTimeFormat('fa-IR', {
   numberingSystem: 'arabext',
   calendar: 'persian',
@@ -35,14 +48,19 @@ function asDate(value: Date | string | number | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d
 }
 
-/** «۶ دی ۱۴۰۵» */
+/** «۶ دی ۱۴۰۵» — رشتهٔ جلالیِ ذخیره‌شده در دیتابیس را بدون تبدیل برمی‌گرداند */
 export function faDate(value: Date | string | number | null | undefined): string {
+  if (typeof value === 'string' && JALALI_HEAD.test(faToNum(value.trim()))) return jalaliText(value)
   const d = asDate(value)
   return d ? faDateFmt.format(d) : '—'
 }
 
 /** «۱۴۰۵/۱۰/۰۶» */
 export function faDateShort(value: Date | string | number | null | undefined): string {
+  if (typeof value === 'string' && JALALI_HEAD.test(faToNum(value.trim()))) {
+    const [y, m, d] = faToNum(value.trim()).split(/[-/.]/).map(Number)
+    return `${toFa(y)}/${toFa(String(m).padStart(2, '0'))}/${toFa(String(d).padStart(2, '0'))}`
+  }
   const d = asDate(value)
   return d ? faShortFmt.format(d) : '—'
 }
@@ -63,11 +81,6 @@ export function jalaliYear(value: Date | string | number | null | undefined): nu
   const d = asDate(value) ?? new Date()
   return Number(faToNum(faShortFmt.format(d)).slice(0, 4))
 }
-
-// `statement_requests.date` و همتایانش رشته‌اند و جلالی نوشته می‌شوند
-// (`1405-03-20`)؛ اگر همان‌جا به میلادی تفسیر شوند سالِ شماره غلط می‌شود
-// بازهٔ `12xx–14xx` با هیچ تاریخ میلادیِ این پروژه اشتباه نمی‌شود
-const JALALI_HEAD = /^(1[2-4]\d{2})[-/.]\d{1,2}[-/.]\d{1,2}/
 
 /** سالِ مدرک از هر دو قرارداد: رشتهٔ جلالی مستقیم، `Date` و ISO میلادی با تبدیل */
 export function yearOfDate(value: Date | string | number | null | undefined): number {
