@@ -1,9 +1,10 @@
 import { auth, can } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/prisma'
-import { toFa } from '@/lib/jalali'
+import { toFa, jalaliLatin, clockNow } from '@/lib/jalali'
 import { ListShell, type FilterOption } from '@/components/ui/list-shell'
 import type { Row } from '@/components/ui/data-table'
+import { DocForm, type DocField } from '@/components/docs/doc-form'
 import { LETTER_CONTENT, LETTER_DIRECTION, LETTER_STAGE, fa, stateColor } from '@/lib/labels'
 
 export const dynamic = 'force-dynamic'
@@ -22,7 +23,7 @@ export default async function ContractorLettersPage({ searchParams }: { searchPa
 
   // در مدل بازیابی‌شده فیلد مخصوص «درخواست نامه» وجود ندارد؛ جریان «نامه به پیمانکار»
   // همان نامه‌های صادره (direction = OUTGOING) است، پس کوئری روی همین ستون بسته شده است.
-  const [rows, total, circulating] = await Promise.all([
+  const [rows, total, circulating, contracts, blocks] = await Promise.all([
     db.letters.findMany({
       where: { direction: 'OUTGOING' },
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
@@ -31,6 +32,8 @@ export default async function ContractorLettersPage({ searchParams }: { searchPa
     }),
     db.letters.count(),
     db.letters.count({ where: { stage: 'CIRCULATION' } }),
+    db.contractors.findMany({ where: { active: true }, select: { id: true, companyName: true, firstName: true, lastName: true }, orderBy: { id: 'asc' } }),
+    db.blocks.findMany({ select: { code: true }, orderBy: { code: 'asc' } }),
   ])
 
   const active = OPTIONS.some((o) => o.value === f) ? (f as string) : 'ALL'
@@ -39,7 +42,7 @@ export default async function ContractorLettersPage({ searchParams }: { searchPa
   const data: Row[] = shown.map((r) => ({
     id: r.id,
     cells: {
-      code: r.code,
+      code: { text: r.code, href: `/docs/letter-out/${r.id}` },
       refNo: r.refNo,
       subject: r.subject,
       contractor: r.contractorName,
@@ -57,6 +60,22 @@ export default async function ContractorLettersPage({ searchParams }: { searchPa
 
   const archived = rows.filter((r) => r.stage === 'ARCHIVED').length
 
+  const fields: DocField[] = [
+    { name: 'subject', label: 'موضوع', required: true, span: 3 },
+    { name: 'body', label: 'متن نامه', type: 'textarea', rows: 4, required: true, span: 3 },
+    {
+      name: 'contractorId',
+      label: 'طرف حساب',
+      type: 'select',
+      required: true,
+      copyTo: 'contractorName',
+      options: contracts.map((c) => ({ value: c.id, label: c.companyName || `${c.firstName ?? ''} ${c.lastName ?? ''}`.trim() || c.id })),
+    },
+    { name: 'blockCode', label: 'بلوک', type: 'select', options: blocks.map((b) => ({ value: b.code, label: b.code })) },
+    { name: 'contentType', label: 'نوع محتوا', type: 'select', options: Object.entries(LETTER_CONTENT).map(([value, label]) => ({ value, label })) },
+    { name: 'scopeLabel', label: 'محل', compose: 'بلوک %blockCode%' },
+  ]
+
   return (
     <>
       <div className="page-head">
@@ -66,6 +85,18 @@ export default async function ContractorLettersPage({ searchParams }: { searchPa
           {toFa(circulating)} در چرخش مدارک (فیلد جداگانهٔ «درخواست نامه» در دیتابیس نیست)
         </p>
       </div>
+
+      {can(user, 'P29') && (
+        <div style={{ marginBottom: 14 }}>
+          <DocForm
+            doc="letter-out"
+            fields={fields}
+            submitLabel="ثبت نامه و ارسال به کارتابل فنی"
+            staticData={{ direction: 'OUTGOING', date: jalaliLatin(), time: clockNow() }}
+            successPath="/docs/letter-out/"
+          />
+        </div>
+      )}
 
       <ListShell
         baseUrl="/execution/requests/letter"

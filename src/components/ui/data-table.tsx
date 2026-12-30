@@ -2,7 +2,7 @@
 
 import { Table, Tag } from 'antd'
 
-export type Cell = { text: string; tone?: string }
+export type Cell = { text: string; tone?: string; href?: string }
 export type Column = {
   title: string
   key: string
@@ -46,7 +46,14 @@ export function DataTable({
           align: c.align,
           render: (v: string | number | Cell) => {
             if (v === '' || v === undefined || v === null) return <span className="muted">—</span>
-            if (isCell(v)) return <Tag color={v.tone ?? 'default'} variant="filled">{v.text}</Tag>
+            if (isCell(v)) {
+              if (v.href) return <a href={v.href} className={c.mono ? 'mono' : undefined}>{v.text}</a>
+              return (
+                <Tag color={v.tone ?? 'default'} variant="filled">
+                  {v.text}
+                </Tag>
+              )
+            }
             return c.mono ? <span className="mono">{v}</span> : v
           },
         }))}

@@ -227,3 +227,14 @@ a {
   font-weight: 700;
   font-size: 12.5px;
 }
+
+/* صفحهٔ مشترک مدارک: مشخصات در کنار اقدامها، روی موبایل تک‌ستونه */
+.doc-cols {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+}
+
+@media (max-width: 900px) {
+  .doc-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

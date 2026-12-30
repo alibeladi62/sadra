@@ -98,6 +98,18 @@ export function todayLatin(offsetDays = 0): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+/** جلالیِ همین روز به شکل `1405-10-09` — همان قالبِ `events[].at` و ستون‌های متنی تاریخ */
+export function jalaliLatin(offsetDays = 0): string {
+  const d = new Date()
+  d.setDate(d.getDate() + offsetDays)
+  return faToNum(faShortFmt.format(d)).replace(/\//g, '-')
+}
+
+/** ساعت به شکل `09:10` — قالبِ `events[].time` */
+export function clockNow(): string {
+  return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(new Date())
+}
+
 export function faNumber(value: number | string | null | undefined, digits = 0): string {
   const n = typeof value === 'string' ? Number(faToNum(value).replace(/,/g, '')) : value
   if (n === null || n === undefined || Number.isNaN(Number(n))) return '—'

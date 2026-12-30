@@ -53,7 +53,7 @@ export function LettersTable({ rows, dir }: { rows: LetterRow[]; dir?: string })
           locale={{ emptyText: 'هنوز نامه‌ای ثبت نشده است' }}
           scroll={{ x: 900 }}
           columns={[
-            { title: 'کد نامه', dataIndex: 'code', width: 150, render: (v: string) => <span className="mono">{v}</span> },
+            { title: 'کد نامه', dataIndex: 'code', width: 150, render: (v: string, r: LetterRow) => <a className="mono" href={`/docs/${r.direction === 'OUTGOING' ? 'letter-out' : 'letter-in'}/${r.id}`}>{v}</a> },
             {
               title: 'جهت',
               dataIndex: 'direction',
