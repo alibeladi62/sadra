@@ -27,16 +27,25 @@ export async function reportProgress(): Promise<ReportData> {
       wbs: `${toFa((b.total - 30 * (b.skeletonPct / 100)).toFixed(2))}٪`,
       pct: { text: `${toFa(b.total.toFixed(2))}٪`, tone: b.total >= 99.5 ? 'green' : b.total > 0 ? 'blue' : 'default' },
       effect: toFa(((b.share * b.total) / 100).toFixed(3)),
+      src: (() => {
+        const live = b.phases.filter((p) => p.pct > 0)
+        const marks = [
+          live.some((p) => p.from === 'daily') ? 'گزارش روزانه' : '',
+          live.some((p) => p.from === 'manual') || b.skeletonFrom === 'manual' ? 'اصلاحِ دستی' : '',
+          b.skeletonPct > 0 ? 'اسکلت' : '',
+        ].filter(Boolean)
+        return marks.length ? `${marks.join(' + ')} (${toFa(live.length)} فاز)` : '—'
+      })(),
     },
   }))
   return {
     title: 'گزارش پیشرفت',
     subtitle:
-      board.entries === 0
-        ? `${toFa(board.blocks.length)} بلوک وزن‌دار آماده است — هنوز درصدی ثبت نشده`
-        : `${toFa(board.entries)} ثبتِ پیشرفت — پیشرفت کل پروژه ${toFa(board.project.toFixed(2))}٪`,
+      board.daily.activityCards === 0
+        ? `${toFa(board.blocks.length)} بلوک وزن‌دار آماده است — هنوز کارتِ فعالیتی در گزارش‌های روزانه نیست`
+        : `پیشرفت از ${toFa(board.daily.reports)} گزارش روزانه (${toFa(board.daily.mappedCards)} کارتِ فعالیت) محاسبه شده — پیشرفت کل پروژه ${toFa(board.project.toFixed(2))}٪`,
     empty: 'بلوکی برای سنجش پیشرفت نیست',
-    scrollX: 950,
+    scrollX: 1150,
     columns: [
       { title: 'بلوک', key: 'code', width: 110, mono: true },
       { title: 'سهم از پروژه', key: 'share', width: 130, align: 'center' },
@@ -44,6 +53,7 @@ export async function reportProgress(): Promise<ReportData> {
       { title: 'فازها (وزن ۷۰)', key: 'wbs', width: 140, align: 'center' },
       { title: 'پیشرفت بلوک', key: 'pct', width: 140, align: 'center' },
       { title: 'اثر در پروژه (٪)', key: 'effect', width: 150, align: 'center', mono: true },
+      { title: 'منبعِ عدد', key: 'src', width: 210 },
     ],
     rows,
   }
